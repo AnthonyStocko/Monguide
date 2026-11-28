@@ -95,3 +95,40 @@ describe('cas de l\'aquarium de La Rochelle', () => {
     expect(findInstagramPost(aquarium, [rochelle({ city: undefined })], 'La Rochelle')).toBeNull();
   });
 });
+
+describe('format de la route /lieux-commentes de l\'agent', () => {
+  // Réponse documentée dans le README de mon-guide-agent-instagram (PR #47).
+  const agent = (over = {}, lieu = {}) => ({
+    ig_media_id: '17900000000000000',
+    permalink: 'https://www.instagram.com/p/AQUA1/',
+    publie_le: '2026-11-20T10:00:00.000Z',
+    username: 'aquarium_la_rochelle',
+    statut: 'postee',
+    lieu: { nom: 'Aquarium de La Rochelle', monguide_id: null, wikidata_id: null, latitude: 46.1472, longitude: -1.1706, ville: 'La Rochelle', ...lieu },
+    ...over,
+  });
+  const aquarium = { id: 'osm:node/42', name: 'Aquarium de La Rochelle', lat: 46.1475, lon: -1.1707 };
+
+  it('lit { posts } avec le lieu imbriqué', () => {
+    expect(parseInstagramPlaces({ genere_le: '2026-11-28T09:00:00.000Z', total: 1, posts: [agent()] })).toEqual([{
+      url: 'https://www.instagram.com/p/AQUA1/', name: 'Aquarium de La Rochelle', account: 'aquarium_la_rochelle',
+      city: 'La Rochelle', postedAt: '2026-11-20T10:00:00.000Z', lat: 46.1472, lon: -1.1706,
+    }]);
+  });
+  it('ignore les commentaires seulement proposés', () => {
+    expect(parseInstagramPlaces({ posts: [agent({ statut: 'proposee' }), agent({ statut: 'ecartee' })] })).toEqual([]);
+  });
+  it('ignore un post sans nom de lieu', () => {
+    expect(parseInstagramPlaces({ posts: [agent({}, { nom: null })] })).toEqual([]);
+  });
+  it('relie l\'aquarium par coordonnées', () => {
+    expect(findInstagramPost(aquarium, parseInstagramPlaces({ posts: [agent()] }), 'La Rochelle')).toBe('https://www.instagram.com/p/AQUA1/');
+  });
+  it('relie par identifiant Mon guide ou Wikidata, même avec un autre nom', () => {
+    const parId = parseInstagramPlaces({ posts: [agent({}, { nom: 'Autre', latitude: null, longitude: null, ville: null, monguide_id: 'osm:node/42' })] });
+    expect(findInstagramPost(aquarium, parId, 'La Rochelle')).toBe('https://www.instagram.com/p/AQUA1/');
+    const parWikidata = parseInstagramPlaces({ posts: [agent({}, { nom: 'Autre', latitude: null, longitude: null, ville: null, monguide_id: 'poi-1', wikidata_id: 'Q2859330' })] });
+    expect(findInstagramPost({ ...aquarium, wikidata: 'Q2859330' }, parWikidata, 'La Rochelle')).toBe('https://www.instagram.com/p/AQUA1/');
+    expect(findInstagramPost(aquarium, parWikidata, 'Paris')).toBeNull();
+  });
+});
