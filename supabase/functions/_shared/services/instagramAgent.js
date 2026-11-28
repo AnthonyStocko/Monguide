@@ -35,7 +35,7 @@ export async function fetchInstagramPlaces() {
     // et on ne garde pas la liste vide 4 h en cache (ok: false = nouvel essai dans 5 min).
     if (received > places.length) log('warn', 'instagram_agent_entries_ignored', { received, kept: places.length });
     if (received > 0 && places.length === 0) return { places, ok: false };
-    if (received === 0 && !Array.isArray(json?.places)) log('warn', 'instagram_agent_unreadable_response', {});
+    if (received === 0 && !Array.isArray(json?.places) && !Array.isArray(json?.posts)) log('warn', 'instagram_agent_unreadable_response', {});
     return { places, ok: true };
   } catch (err) {
     log('warn', 'instagram_agent_unavailable', { message: String(err?.message ?? err) });

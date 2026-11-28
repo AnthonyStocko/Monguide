@@ -15,6 +15,7 @@ import { distanceKm } from './geo.js';
  * @property {number} [lat]
  * @property {number} [lon]
  * @property {string} [placeId] identifiant de lieu (id Mon guide, "wikidata:Q…" ou identifiant Wikidata nu)
+ * @property {string} [wikidata] identifiant Wikidata du lieu (Q…), en plus d'un id Mon guide
  * @property {string} [postedAt] date ISO du commentaire publié, pour retenir le plus récent
  */
 
@@ -58,9 +59,13 @@ const coord = (value) => (typeof value === 'string' && value.trim() !== '' ? Num
 /** Premier champ présent parmi les noms possibles (l'agent est une application séparée). */
 const pick = (item, keys) => keys.map((key) => item[key]).find((value) => value !== undefined && value !== null);
 
-/** Liste brute de la réponse : { places: [...] } (contrat), ou { lieux: [...] } / tableau nu. */
+/**
+ * Liste brute de la réponse : { posts: [...] } (route /lieux-commentes de
+ * l'agent), { places: [...] }, { lieux: [...] } ou tableau nu.
+ */
 function rawList(raw) {
   if (Array.isArray(raw)) return raw;
+  if (Array.isArray(raw?.posts)) return raw.posts;
   if (Array.isArray(raw?.places)) return raw.places;
   if (Array.isArray(raw?.lieux)) return raw.lieux;
   return [];
@@ -86,19 +91,25 @@ export function parseInstagramPlaces(raw) {
   const list = rawList(raw);
   /** @type {InstagramPlace[]} */
   const places = [];
-  for (const item of list.slice(0, MAX_INSTAGRAM_PLACES)) {
-    if (!item || typeof item !== 'object') continue;
+  for (const raw of list.slice(0, MAX_INSTAGRAM_PLACES)) {
+    if (!raw || typeof raw !== 'object') continue;
+    // Format de l'agent : lieu imbriqué ({ permalink, lieu: { nom, ville, … } }).
+    const item = raw.lieu && typeof raw.lieu === 'object' ? { ...raw, ...raw.lieu } : raw;
+    // Seuls les commentaires publiés à la main comptent, jamais ceux seulement proposés.
+    if (item.statut !== undefined && item.statut !== 'postee') continue;
     const url = text(pick(item, ['url', 'postUrl', 'permalink']), 300);
     const name = text(pick(item, ['name', 'placeName', 'nom']), 200);
     if (!url || !POST_URL.test(url) || !name || !normalizeName(name)) continue;
     const entry = { url, name };
-    const account = text(item.account, 60);
+    const account = text(pick(item, ['account', 'username']), 60);
     const city = text(pick(item, ['city', 'ville']), 100);
-    const placeId = text(item.placeId, 100);
-    const postedAt = text(item.postedAt, 40);
+    const placeId = text(pick(item, ['placeId', 'monguide_id']), 100);
+    const wikidata = text(item.wikidata_id, 100);
+    const postedAt = text(pick(item, ['postedAt', 'publie_le']), 40);
     if (account) entry.account = account;
     if (city) entry.city = city;
     if (placeId) entry.placeId = placeId;
+    if (wikidata) entry.wikidata = wikidata;
     if (postedAt && Number.isFinite(Date.parse(postedAt))) entry.postedAt = postedAt;
     const lat = coord(pick(item, ['lat', 'latitude']));
     const lon = coord(pick(item, ['lon', 'lng', 'longitude']));
@@ -122,9 +133,9 @@ export function parseInstagramPlaces(raw) {
  * @param {string} [city] ville de destination du séjour
  */
 export function postMatchesPlace(place, post, city) {
-  if (post.placeId) {
-    const wikidata = place.wikidata ?? (place.id?.startsWith('wikidata:') ? place.id.slice('wikidata:'.length) : undefined);
-    if (post.placeId === place.id || (wikidata && (post.placeId === wikidata || post.placeId === `wikidata:${wikidata}`))) return true;
+  const wikidata = place.wikidata ?? (place.id?.startsWith('wikidata:') ? place.id.slice('wikidata:'.length) : undefined);
+  for (const id of [post.placeId, post.wikidata]) {
+    if (id && (id === place.id || (wikidata && (id === wikidata || id === `wikidata:${wikidata}`)))) return true;
   }
   const name = normalizeName(place.name);
   if (!name || name !== normalizeName(post.name)) return false;

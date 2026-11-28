@@ -485,14 +485,19 @@ l'application ne parle jamais à l'agent et ne connaît ni son adresse ni sa cl�
 - **Secrets Supabase** (projet de Mon guide) : `INSTAGRAM_AGENT_URL` (adresse de
   base de l'agent, sans `/lieux-commentes`) et `INSTAGRAM_AGENT_API_KEY`
   (envoyée dans l'en-tête `x-api-key`). Sans eux, aucun lien n'est affiché.
-- **Contrat attendu de l'agent** : `GET <INSTAGRAM_AGENT_URL>/lieux-commentes`
-  renvoie `{ "places": [...] }` comme ci-dessus, uniquement pour les posts dont
-  le commentaire est marqué **publié** (statut `postee`), un élément par post.
-  Chaque élément doit porter de quoi situer le lieu : `name` et au moins l'un
-  de `city`, `lat`/`lon` ou `placeId` (sans cela, le post ne peut être relié à
-  aucune étape : un nom seul ne suffit jamais).
+- **Contrat de l'agent** (README de `mon-guide-agent-instagram`) :
+  `GET <INSTAGRAM_AGENT_URL>/lieux-commentes` renvoie
+  `{ "genere_le", "total", "posts": [{ "ig_media_id", "permalink", "publie_le",
+  "username", "statut", "lieu": { "nom", "monguide_id", "wikidata_id",
+  "latitude", "longitude", "ville" } }] }`. Mon guide ne garde que les posts au
+  statut `postee` (commentaire publié à la main, jamais `proposee`) et les
+  convertit en `{ url, name, account, city, lat, lon, placeId, wikidata,
+  postedAt }`. Un post doit porter `lieu.nom` et au moins l'un de `ville`,
+  `latitude`/`longitude`, `monguide_id` ou `wikidata_id` (un nom seul ne
+  suffit jamais). Les anciens formats `{ "places" }`, `{ "lieux" }` et tableau
+  nu restent lus.
 - **Correspondance** (`_shared/domain/instagramPlaces.js`) : identifiant
-  commun (`placeId` = id du lieu ou identifiant Wikidata), sinon même nom
+  commun (`placeId` = id du lieu, ou `wikidata`), sinon même nom
   (sans accents, casse, articles ni tirets) **et** coordonnées à moins de
   2 km ou, sans coordonnées, même ville que la destination du séjour. Si
   plusieurs posts correspondent, le plus récent (`postedAt`) est retenu.
