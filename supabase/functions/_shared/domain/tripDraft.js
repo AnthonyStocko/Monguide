@@ -2,6 +2,7 @@ import { countryInfo } from './config/countries.js';
 import { addDays, daysBetween, eachDate, isValidDate, isValidTimeZone } from './dates.js';
 import { distanceKm } from './geo.js';
 import { DINNER_OPTIONS, FUEL_TYPES, LUNCH_OPTIONS, PROFILES, SCHEMA_VERSION, TRAVEL_MODES } from './model.js';
+import { stayHoursErrors } from './stayHours.js';
 import { cleanWishes, validateWishes } from './wishes.js';
 
 /**
@@ -31,6 +32,8 @@ export const LODGING_MODES = Object.freeze(['same', 'multiple', 'unknown']);
  * @property {number} radiusKm
  * @property {string} startDate
  * @property {string} endDate
+ * @property {string} arrivalTime heure d'arrivée le premier jour ("HH:mm"), '' si non renseignée (facultative)
+ * @property {string} departureTime heure de départ le dernier jour ("HH:mm"), '' si non renseignée (facultative)
  * @property {number} travelers
  * @property {'same' | 'multiple' | 'unknown' | null} lodgingMode
  * @property {LodgingPlace | null} lodging hébergement unique (lodgingMode "same")
@@ -53,6 +56,8 @@ export function emptyDraft(rules) {
     radiusKm: rules.trip.defaultRadiusKm,
     startDate: '',
     endDate: '',
+    arrivalTime: '',
+    departureTime: '',
     travelers: 1,
     lodgingMode: null,
     lodging: null,
@@ -193,6 +198,8 @@ export function validateStep(step, draft, { rules, today }) {
       if (days < 1) errors.endDate = 'endBeforeStart';
       else if (days > rules.trip.maxDays) errors.endDate = 'tooLong';
     }
+    // Heures facultatives ; séjour d'un seul jour : départ après l'arrivée.
+    Object.assign(errors, stayHoursErrors(draft));
     if (!Number.isInteger(draft.travelers) || draft.travelers < 1 || draft.travelers > rules.trip.maxTravelers) errors.travelers = 'travelersInvalid';
   }
   if (step === 'lodging') {
@@ -268,6 +275,9 @@ export function buildTrip(draft, { id, now, makeId }) {
     days: [],
     candidates: []
   };
+  // Heures d'arrivée et de départ : seulement si elles sont renseignées (sinon journées complètes).
+  if (draft.arrivalTime) trip.arrivalTime = draft.arrivalTime;
+  if (draft.departureTime) trip.departureTime = draft.departureTime;
   if (draft.mode === 'car') trip.fuelType = draft.fuelType;
   // Envies : texte brut, gardé pour une éventuelle régénération.
   const wishes = cleanWishes(draft.wishes);

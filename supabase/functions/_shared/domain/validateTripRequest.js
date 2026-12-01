@@ -1,6 +1,7 @@
 import { countryInfo } from './config/countries.js';
 import { daysBetween, isValidDate, isValidTimeZone } from './dates.js';
 import { DINNER_OPTIONS, FUEL_TYPES, LUNCH_OPTIONS, PACES, PROFILES, TRAVEL_MODES } from './model.js';
+import { isStayTime, stayHoursErrors } from './stayHours.js';
 import { tripNights } from './tripDraft.js';
 import { validateWishes } from './wishes.js';
 
@@ -29,6 +30,10 @@ export function validateTripRequest(trip, rules) {
     const days = daysBetween(trip.startDate, trip.endDate) + 1;
     if (days < 1 || days > rules.trip.maxDays) errors.push('endDate');
   }
+  // Heures d'arrivée et de départ facultatives ("HH:mm") ; séjour d'un jour : départ après l'arrivée.
+  const hourOk = (v) => v === undefined || isStayTime(v);
+  if (!hourOk(trip.arrivalTime)) errors.push('arrivalTime');
+  if (!hourOk(trip.departureTime) || stayHoursErrors(trip).departureTime) errors.push('departureTime');
   if (!Number.isInteger(trip.travelers) || trip.travelers < 1 || trip.travelers > rules.trip.maxTravelers) errors.push('travelers');
   if (!TRAVEL_MODES.includes(trip.mode)) errors.push('mode');
   if (trip.mode === 'car' && !FUEL_TYPES.includes(trip.fuelType)) errors.push('fuelType');

@@ -199,6 +199,8 @@
     "days": "Trip days",
     "travelDuration": "{{minutes}} min {{mode}}",
     "fromLastPlace": "From {{place}}",
+    "arrivalTime": "Arriving at {{time}}",
+    "departureTime": "Leaving at {{time}}: activities end by {{end}}",
     "modeSuffix": {
       "walk": "on foot",
       "transit": "by public transport",
@@ -544,7 +546,11 @@
       "summary_one": "{{count}} night",
       "summary_other": "{{count}} nights",
       "weatherLater": "The weather will be taken into account automatically as your departure approaches.",
-      "travelers": "Number of travellers"
+      "travelers": "Number of travellers",
+      "arrivalTime": "Arrival time (optional)",
+      "departureTime": "Departure time (optional)",
+      "noTime": "Not specified",
+      "timesHint": "Without a time, the first and last days are full days. With a departure time, activities on the last day end {{margin}} before it, to allow for the journey."
     },
     "lodging": {
       "dayTrip": "Day trip: no accommodation to enter.",
@@ -619,6 +625,8 @@
       "radius": "Radius",
       "from": "Arrival: {{date}}",
       "to": "Departure: {{date}}",
+      "fromAt": "Arrival: {{date}} at {{time}}",
+      "toAt": "Departure: {{date}} at {{time}}",
       "travelers_one": "{{count}} traveller",
       "travelers_other": "{{count}} travellers",
       "nights_one": "{{count}} night, on {{first}}",
@@ -637,6 +645,8 @@
       "startDatePast": "The arrival date cannot be in the past.",
       "endDateRequired": "Enter the departure date.",
       "endBeforeStart": "Departure must be on or after the arrival day.",
+      "timeInvalid": "Choose a time from the list.",
+      "departureBeforeArrival": "For a one-day trip, the departure time must be after the arrival time.",
       "tooLong": "A trip cannot last more than {{max}} days.",
       "travelersInvalid": "Enter a number of travellers between 1 and {{maxTravelers}}.",
       "lodgingModeRequired": "Choose an accommodation option.",

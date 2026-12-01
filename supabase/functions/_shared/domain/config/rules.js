@@ -183,7 +183,19 @@ export const RULES = Object.freeze({
     /** Durée maximale d'un séjour, en jours (arrivée et départ compris). */
     maxDays: 7,
     /** Nombre maximal de voyageurs (proposition). */
-    maxTravelers: 20
+    maxTravelers: 20,
+    /**
+     * Heure d'arrivée saisie (facultative, stayHours.js) : premier créneau du
+     * jour d'arrivée au plus tôt cette durée après l'arrivée (poser ses
+     * bagages, rejoindre la première étape ; proposition).
+     */
+    arrivalMarginMin: 30,
+    /**
+     * Heure de départ saisie (facultative, stayHours.js) : le dernier jour,
+     * activités finies au moins cette durée avant le départ (trajet ;
+     * proposition).
+     */
+    departureMarginMin: 60
   },
 
   /**

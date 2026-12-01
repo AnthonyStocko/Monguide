@@ -31,15 +31,16 @@ import { travelMinutes } from './travel.js';
  *   fits: (place: object, start: number, end: number) => boolean,
  *   makeStep: (place: object) => object,
  *   lunchFrom: string, dinnerFrom: string,
- *   freeTime?: (() => object) | null
+ *   freeTime?: (() => object) | null,
+ *   notBefore?: number | null, notAfter?: number | null
  * }} ctx minutes depuis minuit pour fits ; makeStep crée l'étape d'une visite ajoutée ; freeTime crée le
- *   temps libre (avec son lieu) quand il est voulu
+ *   temps libre (avec son lieu) quand il est voulu ; notBefore, notAfter : plage du séjour (scheduleDay.js)
  * @returns {{ steps: object[], added: object[] }} added : lieux des visites ajoutées
  */
 export function compactDay(raw, ctx, rules) {
   const { maxGapMin, maxFillers } = rules.day;
   const lastVisitEnd = toMinutes(rules.day.lastVisitEnd);
-  const route = { from: ctx.from, to: ctx.to, mode: ctx.mode };
+  const route = { from: ctx.from, to: ctx.to, mode: ctx.mode, notBefore: ctx.notBefore ?? null, notAfter: ctx.notAfter ?? null };
   const travel = (a, b) => (a && b ? travelMinutes(a, b, ctx.mode, rules) : 0);
   const anchored = (s, i) => i === 0 || ['lunch', 'dinner', 'relax'].includes(s.type);
   let steps = raw.map((s, i) => (anchored(s, i) ? { ...s, follow: undefined } : { ...s, follow: true }));
@@ -147,7 +148,7 @@ function tryFiller(steps, gapAt, schedule, ctx, rules, added) {
     if (!ctx.fits(place, estimatedStart, estimatedStart + minimumMin)) continue;
     if ((tries += 1) > 25) break;
     const trial = [...steps.slice(0, gapAt), { ...step, follow: true }, ...steps.slice(gapAt)];
-    const scheduled = scheduleDay(trial, { from: ctx.from, to: ctx.to, mode: ctx.mode }, rules).steps;
+    const scheduled = scheduleDay(trial, { from: ctx.from, to: ctx.to, mode: ctx.mode, notBefore: ctx.notBefore ?? null, notAfter: ctx.notAfter ?? null }, rules).steps;
     if (scheduled.length !== trial.length) continue;
     const mine = scheduled[gapAt];
     if (toMinutes(scheduled[gapAt + 1].start) > nextStart) continue;

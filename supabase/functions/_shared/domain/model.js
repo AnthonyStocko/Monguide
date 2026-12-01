@@ -207,6 +207,10 @@ export const STEP_BADGES = Object.freeze(['weather_adapted', 'hours_unconfirmed'
  * @property {string} currency ISO 4217
  * @property {string} startDate
  * @property {string} endDate
+ * @property {string} [arrivalTime] "HH:mm", heure d'arrivée le premier jour : rien n'est proposé avant (stayHours.js).
+ *   Champ facultatif, rétrocompatible, sans changement de schemaVersion : absent = journée complète.
+ * @property {string} [departureTime] "HH:mm", heure de départ le dernier jour : activités finies
+ *   rules.trip.departureMarginMin avant. Champ facultatif, rétrocompatible : absent = journée complète.
  * @property {number} travelers
  * @property {'walk' | 'transit' | 'bike' | 'car'} mode
  * @property {string} [fuelType] voir FUEL_TYPES (voiture uniquement)

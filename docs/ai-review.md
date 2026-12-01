@@ -198,6 +198,7 @@ Contrôles de chaque opération (refus = opération annulée, notée dans
 | remplacement : candidat jamais déjà utilisé, de type compatible (un restaurant ne remplace qu'un repas ; profil du séjour), ouvert sur la plage, à au plus `travel.maxTravelMin` des voisins | `candidate_used`, `candidate_type`, `closed`, `travel` |
 | décalage : heure "HH:mm" différente, même durée, avant minuit | `invalid_time` |
 | après application, étapes touchées (`checkSlotTiming`) : pas de chevauchement, lieu ouvert, durée minimale, fin tardive et début au plus tard selon le type ; pluie refusée si elle n'était pas déjà prévue sur l'étape | `overlap`, `closed`, `too_short`, `late`, `rain` |
+| après application, heures d'arrivée et de départ du séjour (`domain/stayHours.js`) : aucune étape avant l'arrivée (trajet compris), ni finie après le départ moins `trip.departureMarginMin` | `stay_hours` |
 | après application, `checkDayInvariants` sur la journée ; étapes fixes inchangées | `invariants` |
 
 Titres des jours et résumé : texte brut (balises HTML, liens et caractères
