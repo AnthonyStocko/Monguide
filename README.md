@@ -524,7 +524,7 @@ fortiori commerciale.
 | Tuiles tile.openstreetmap.org | fond de carte | ODbL ; politique d'usage de la fondation OSM : pas d'usage intensif, prévoir un fournisseur de tuiles pour une diffusion large |
 | Photon (komoot) | recherche d'adresses et de communes | données OpenStreetMap, ODbL 1.0 ; instance publique à usage raisonnable |
 | Géoplateforme de l'IGN (géocodage) | secours de Photon pour la France (communes, adresses) | Base Adresse Nationale, Licence Ouverte (Etalab) ; sans clé |
-| Open-Meteo | prévisions météo | données CC BY 4.0 ; API gratuite pour un usage **non commercial** (abonnement payant sinon) |
+| Open-Meteo | prévisions météo ; secours de Photon pour la recherche de communes de tous les pays (géocodage, données GeoNames CC BY 4.0) | données CC BY 4.0 ; API gratuite pour un usage **non commercial** (abonnement payant sinon) |
 | Wikidata | patrimoine et musées hors de France ; identifiant et photo principale (P18) des lieux et des villes | CC0 1.0 |
 | Wikimedia Commons | photos des lieux et des destinations (miniatures) | licence propre à chaque photo, seules CC0, domaine public, CC BY et CC BY-SA sont retenues ; auteur et licence affichés avec chaque photo |
 | Ministère de la Culture (Mérimée, Muséofile), via data.gouv.fr | monuments historiques et musées en France | Licence Ouverte (Etalab) 2.0 |

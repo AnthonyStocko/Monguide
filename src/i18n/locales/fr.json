@@ -1158,7 +1158,7 @@
     "sourceUses": {
       "osm": "lieux et fonds de carte",
       "photon": "recherche d’adresses",
-      "openMeteo": "météo",
+      "openMeteo": "météo, recherche de communes (secours)",
       "nagerDate": "jours fériés",
       "ademe": "facteurs d’émission",
       "culture": "monuments historiques et musées",

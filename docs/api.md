@@ -153,7 +153,7 @@ même type JSON que la valeur par défaut, sinon la surcharge est ignorée
 
 ### `geocode` — recherche de destination
 
-Autocomplétion des villes et villages (source : Photon, OpenStreetMap ; secours : IGN pour la France).
+Autocomplétion des villes et villages (source : Photon, OpenStreetMap ; secours : Open-Meteo pour tous les pays et IGN pour la France).
 
 - **Méthode** : `GET`
 - **Entrée** (paramètres d'URL), l'une ou l'autre forme :
@@ -193,9 +193,14 @@ Autocomplétion des villes et villages (source : Photon, OpenStreetMap ; secours
 - **Erreurs** : codes communs (`400 invalid_input` si `q` trop court ou
   position invalide, `502 external_unavailable` si Photon et son secours ne répondent pas).
 - **Secours** : si Photon est indisponible (panne, 5xx, 403/429), la
-  recherche est refaite auprès du géocodeur de l'IGN (France uniquement,
-  même format de résultats), mis en cache 1 h seulement
-  (`cacheTtlSec.geocodeFallback`).
+  recherche est refaite, avec le même format de résultats, mis en cache 1 h
+  seulement (`cacheTtlSec.geocodeFallback`) :
+  - communes : géocodage d'Open-Meteo (GeoNames, tous les pays, noms
+    multilingues : « Brussel », « Brussels » et « Bruxelles » donnent
+    Bruxelles ; lieux habités seulement) et géocodeur de l'IGN (toutes les
+    communes de France), interrogés ensemble, résultats alternés et
+    dédoublonnés ; il suffit que l'un des deux réponde ;
+  - recherche inverse et adresses : IGN seulement (France).
 
 ### `weather` — prévisions par jour
 

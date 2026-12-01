@@ -1158,7 +1158,7 @@
     "sourceUses": {
       "osm": "places and base map",
       "photon": "address search",
-      "openMeteo": "weather",
+      "openMeteo": "weather, town search (fallback)",
       "nagerDate": "public holidays",
       "ademe": "emission factors",
       "culture": "historic monuments and museums",
