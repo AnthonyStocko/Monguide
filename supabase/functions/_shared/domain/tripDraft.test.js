@@ -65,6 +65,18 @@ describe('validateStep', () => {
     expect(validateStep('dates', validDraft({ startDate: TODAY, endDate: TODAY }), ctx)).toEqual({});
   });
 
+  it('heures d’arrivée et de départ facultatives ; séjour d’un jour : départ après l’arrivée', () => {
+    expect(emptyDraft(RULES)).toMatchObject({ arrivalTime: '', departureTime: '' });
+    expect(validateStep('dates', validDraft({ arrivalTime: '15:00', departureTime: '11:00' }), ctx)).toEqual({});
+    expect(validateStep('dates', validDraft({ arrivalTime: '25:00' }), ctx)).toEqual({ arrivalTime: 'timeInvalid' });
+    const oneDay = { startDate: '2026-10-01', endDate: '2026-10-01' };
+    expect(validateStep('dates', validDraft({ ...oneDay, arrivalTime: '09:00', departureTime: '17:00' }), ctx)).toEqual({});
+    expect(validateStep('dates', validDraft({ ...oneDay, arrivalTime: '17:00', departureTime: '09:00' }), ctx)).toEqual({ departureTime: 'departureBeforeArrival' });
+    expect(validateStep('dates', validDraft({ ...oneDay, arrivalTime: '17:00', departureTime: '17:00' }), ctx)).toEqual({ departureTime: 'departureBeforeArrival' });
+    // Bloquant au récapitulatif aussi.
+    expect(firstInvalidStep(validDraft({ ...oneDay, arrivalTime: '17:00', departureTime: '09:00' }), ctx)).toBe(STEPS.indexOf('dates'));
+  });
+
   it('refuse un nombre de voyageurs invalide', () => {
     for (const travelers of [0, 1.5, RULES.trip.maxTravelers + 1, Number.NaN]) {
       expect(validateStep('dates', validDraft({ travelers }), ctx)).toEqual({ travelers: 'travelersInvalid' });
@@ -183,6 +195,15 @@ describe('buildTrip', () => {
     expect(trip.params).toEqual({ wishes: 'Peu de musées et du vin' });
     expect(buildTrip(validDraft({ wishes: '   ' }), { id: 't', now: 'n', makeId })).not.toHaveProperty('params');
     expect(validateStep('profile', validDraft({ wishes: 'x'.repeat(201) }), ctx)).toEqual({ wishes: 'wishesTooLong' });
+  });
+
+  it('heures d’arrivée et de départ : gardées dans le Trip si renseignées, absentes sinon', () => {
+    const trip = buildTrip(validDraft({ arrivalTime: '14:30', departureTime: '18:00' }), { id: 't', now: 'n', makeId });
+    expect(trip).toMatchObject({ arrivalTime: '14:30', departureTime: '18:00' });
+    const without = buildTrip(validDraft(), { id: 't', now: 'n', makeId });
+    expect(without).not.toHaveProperty('arrivalTime');
+    expect(without).not.toHaveProperty('departureTime');
+    expect(buildTrip(validDraft({ departureTime: '18:00' }), { id: 't', now: 'n', makeId })).not.toHaveProperty('arrivalTime');
   });
 
   it('garde les préférences quand seul le dîner est au restaurant', () => {

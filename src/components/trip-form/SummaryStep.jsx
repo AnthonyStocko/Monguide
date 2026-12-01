@@ -62,8 +62,9 @@ export default function SummaryStep({ draft, errors, goTo }) {
       </Section>
 
       <Section title={t('tripForm.steps.dates')} step="dates" onEdit={edit} error={err('dates')}>
-        <p>{t('tripForm.summary.from', { date: date(draft.startDate) })}</p>
-        <p>{t('tripForm.summary.to', { date: date(draft.endDate) })}</p>
+        {/* Heures facultatives : affichées avec la date quand elles sont renseignées. */}
+        <p>{draft.arrivalTime ? t('tripForm.summary.fromAt', { date: date(draft.startDate), time: draft.arrivalTime }) : t('tripForm.summary.from', { date: date(draft.startDate) })}</p>
+        <p>{draft.departureTime ? t('tripForm.summary.toAt', { date: date(draft.endDate), time: draft.departureTime }) : t('tripForm.summary.to', { date: date(draft.endDate) })}</p>
         <p>
           {t('tripForm.dates.summary', { count: nights.length })} · {t('tripForm.summary.travelers', { count: draft.travelers })}
         </p>

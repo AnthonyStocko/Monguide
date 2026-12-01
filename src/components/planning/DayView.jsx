@@ -1,8 +1,10 @@
 import { Fragment } from 'react';
-import { Bike, BusFront, CalendarHeart, Car, CloudSun, Footprints, House, Pencil, Plus } from 'lucide-react';
+import { Bike, BusFront, CalendarHeart, Car, Clock, CloudSun, Footprints, House, Pencil, Plus } from 'lucide-react';
 import { m } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { reviewReasons } from '@domain/applyReview.js';
+import { stayWindow } from '@domain/stayHours.js';
+import { fromMinutes } from '@domain/time.js';
 import Illustration from '../../illustrations/index.jsx';
 import { cascadeProps, useFirstShow, useMotionAllowed } from '../../ui/motion.js';
 import { directionsLink } from '../../platform/directions.js';
@@ -51,6 +53,8 @@ export default function DayView({ trip, dayIndex, rules, isToday, readOnly, high
   const reviewShown = trip.review?.status === 'applied' || trip.review?.status === 'unchanged';
   const dayTitle = reviewShown ? trip.review.dayTitles?.[day.date] : null;
   const reasons = reviewReasons(trip);
+  // Heures d'arrivée (premier jour) et de départ (dernier jour) saisies à la création, facultatives.
+  const stay = stayWindow(trip, day.date, rules);
   const addButton = (afterIndex, label) =>
     !readOnly && (
       <m.li {...cascadeProps(afterIndex + 1, animate)} className="flex justify-center">
@@ -67,6 +71,18 @@ export default function DayView({ trip, dayIndex, rules, isToday, readOnly, high
         <p className="flex items-start gap-2 rounded-xl bg-warning-soft px-3 py-2 font-medium text-warning-on-soft">
           <CalendarHeart aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
           {t('planning.holiday', { name: day.holiday })}
+        </p>
+      )}
+      {stay.from !== null && (
+        <p className="flex items-start gap-2 rounded-xl bg-subtle px-3 py-2">
+          <Clock aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+          {t('planning.arrivalTime', { time: trip.arrivalTime })}
+        </p>
+      )}
+      {stay.to !== null && (
+        <p className="flex items-start gap-2 rounded-xl bg-subtle px-3 py-2">
+          <Clock aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+          {t('planning.departureTime', { time: trip.departureTime, end: fromMinutes(stay.to) })}
         </p>
       )}
       {!day.weatherAvailable && (

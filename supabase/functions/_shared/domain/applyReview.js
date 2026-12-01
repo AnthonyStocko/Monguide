@@ -5,6 +5,7 @@ import { checkSlotTiming } from './checkSlotTiming.js';
 import { recomputeTravel } from './dayEdits.js';
 import { openingState, placeOpeningHours } from './openingHours.js';
 import { REVIEW_TEXT_MAX } from './reviewSchema.js';
+import { stepsOutsideStay } from './stayHours.js';
 import { replaceStepPlace, usedPlaceIds } from './replaceStep.js';
 import { endOf, fitsStepType, isFixed, isPersonal, legMinutes, startOf, stepName, withTimes } from './stepTiming.js';
 import { toMinutes } from './time.js';
@@ -30,7 +31,9 @@ import { toMinutes } from './time.js';
  * Contrôles après chaque opération : checkSlotTiming des étapes touchées
  * (aucun chevauchement, lieu ouvert, durée minimale, fin tardive, début au
  * plus tard ; pluie : refusée si elle n'était pas déjà prévue sur l'étape),
- * puis checkDayInvariants sur la journée.
+ * heures d'arrivée et de départ du séjour (stayHours.js : aucune étape
+ * proposée avant l'arrivée ni finie après le départ moins la marge), puis
+ * checkDayInvariants sur la journée.
  */
 
 /** Raisons techniques d'un refus (rejectedOps[].rejection). */
@@ -54,6 +57,7 @@ export const REVIEW_REJECTIONS = Object.freeze([
   'too_short',
   'late',
   'rain',
+  'stay_hours',
   'invariants'
 ]);
 
@@ -115,6 +119,9 @@ function dayRejection(before, after, touched, nextTrip, ctx, rules, { reordered 
       if (code === 'RAIN' && !hadRain) return 'rain';
     }
   }
+  // Heures d'arrivée et de départ : aucune étape hors de la plage du séjour qui n'y était pas déjà.
+  const outsideBefore = new Set(stepsOutsideStay(before, nextTrip, rules));
+  if (stepsOutsideStay(after, nextTrip, rules).some((id) => !outsideBefore.has(id))) return 'stay_hours';
   // Un échange change l'ordre des étapes : contrôle d'ordre sans objet (points fixes vérifiés à part).
   const violations = checkDayInvariants(after, { before: reordered ? undefined : before, trip: nextTrip, mode: ctx.mode }, rules);
   if (violations.length) return 'invariants';

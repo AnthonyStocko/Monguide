@@ -199,6 +199,8 @@
     "days": "Jours du séjour",
     "travelDuration": "{{minutes}} min {{mode}}",
     "fromLastPlace": "Depuis {{place}}",
+    "arrivalTime": "Arrivée prévue à {{time}}",
+    "departureTime": "Départ prévu à {{time}} : activités terminées avant {{end}}",
     "modeSuffix": {
       "walk": "à pied",
       "transit": "en transports en commun",
@@ -544,7 +546,11 @@
       "summary_one": "{{count}} nuit",
       "summary_other": "{{count}} nuits",
       "weatherLater": "La météo sera prise en compte automatiquement à l’approche du départ.",
-      "travelers": "Nombre de voyageurs"
+      "travelers": "Nombre de voyageurs",
+      "arrivalTime": "Heure d’arrivée (facultatif)",
+      "departureTime": "Heure de départ (facultatif)",
+      "noTime": "Non précisée",
+      "timesHint": "Sans heure, le premier et le dernier jour sont des journées complètes. Avec une heure de départ, les activités du dernier jour se terminent {{margin}} avant, le temps du trajet."
     },
     "lodging": {
       "dayTrip": "Séjour d’une journée : pas d’hébergement à indiquer.",
@@ -619,6 +625,8 @@
       "radius": "Rayon",
       "from": "Arrivée : {{date}}",
       "to": "Départ : {{date}}",
+      "fromAt": "Arrivée : {{date}} à {{time}}",
+      "toAt": "Départ : {{date}} à {{time}}",
       "travelers_one": "{{count}} voyageur",
       "travelers_other": "{{count}} voyageurs",
       "nights_one": "{{count}} nuit, le {{first}}",
@@ -637,6 +645,8 @@
       "startDatePast": "La date d’arrivée ne peut pas être passée.",
       "endDateRequired": "Indiquez la date de départ.",
       "endBeforeStart": "Le départ doit avoir lieu le jour de l’arrivée ou après.",
+      "timeInvalid": "Choisissez une heure dans la liste.",
+      "departureBeforeArrival": "Pour un séjour d’une journée, l’heure de départ doit être après l’heure d’arrivée.",
       "tooLong": "Le séjour ne peut pas dépasser {{max}} jours.",
       "travelersInvalid": "Indiquez un nombre de voyageurs entre 1 et {{maxTravelers}}.",
       "lodgingModeRequired": "Choisissez une option d’hébergement.",

@@ -543,6 +543,12 @@ rien n'est modifié.
   vides. Vérifié par `domain/validateTripRequest.js` (`400 invalid_input`
   en listant les champs invalides). `dinner` (`restaurant` | `free`) est
   facultatif : absent (application antérieure), aucun dîner n'est généré.
+  `arrivalTime` et `departureTime` ("HH:mm", fuseau du séjour) sont
+  facultatifs : heure d'arrivée le premier jour, heure de départ le dernier
+  jour (`domain/stayHours.js`) ; refusés s'ils sont mal formés, ou si, pour
+  un séjour d'un seul jour, le départ ne suit pas l'arrivée (`400
+  invalid_input` `arrivalTime` / `departureTime`). Absents : journées
+  complètes.
 - **Sortie** : `{ "trip": Trip, "warnings": Warning[], "sources": Source[] }`
   - `trip.days` : une journée par date, étapes `culture` (10h00), `lunch`
     (12h30), `outdoor` (14h30), `relax` (17h30), puis `dinner` (19h30).
@@ -595,6 +601,14 @@ rien n'est modifié.
     proposé dans le séjour, près de la dernière étape et de l'hébergement du
     soir ; sans lieu = « Soirée libre » (`dinner: "free"`, sans badge ; ou
     aucun restaurant trouvé, badge `free_time`) ;
+    heures du séjour (`arrivalTime`, `departureTime`, gardées dans
+    `trip`) : le premier jour, gabarit décalé à l'arrivée plus
+    `trip.arrivalMarginMin` (30 min), créneau retiré s'il n'a plus sa
+    place, et aucune étape avant l'arrivée (trajet depuis l'hébergement
+    compris) ; le dernier jour, créneaux avancés et étapes finies au plus
+    tard `trip.departureMarginMin` (60 min) avant le départ (raccourcies
+    jusqu'à leur durée minimale, sinon retirées) ; journée vide possible
+    (arrivée tard le soir, départ tôt le matin) ;
     `departure` et `returnTravelMin` si un hébergement est connu ;
     `weatherAvailable`, `weather` (`{ "HH": % }`), `holiday`.
   - `trip.candidates` : les 100 meilleurs lieux non utilisés
@@ -984,3 +998,4 @@ envoi, abonnements après 90 jours sans nouvelles de l'appareil.
 | 1 | 2026-10-30 | Ajouts compatibles : `Trip.pace` (`relaxed` \| `balanced` \| `intense`, facultatif, refusé s'il est invalide : `400 invalid_input` `pace`) ; `Day.sunset` ; `Place.kind`, `nightSight`, `mealCapable` ; étape de temps libre avec un lieu (badge `free_time`) ; lieux OSM `amenity=food_court`. |
 | 1 | 2026-10-30 | Ajouts compatibles : table interne `seasonal_events` (événements de saison saisis à la main, lus par `generate`) ; `Place.event`, lieux de source `event` ; règles `groups` et `notifications.bookingReminderTime`. |
 | 1 | 2026-11-27 | Ajout compatible : fonction `instagram-places` (lieux commentés par l'agent Instagram, lien « Voir sur Instagram »). |
+| 1 | 2026-12-01 | Ajouts compatibles : `Trip.arrivalTime` et `Trip.departureTime` (facultatifs, "HH:mm", refusés s'ils sont invalides : `400 invalid_input`), pris en compte par `generate` ; règles `trip.arrivalMarginMin` et `trip.departureMarginMin` ; refus `stay_hours` de la relecture par l'IA. |

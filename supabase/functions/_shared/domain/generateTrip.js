@@ -3,6 +3,7 @@ import { compactDay } from './compactDay.js';
 import { CHRISTMAS_SEASON } from './config/nightSights.js';
 import { PACES } from './model.js';
 import { sunTimes } from './sun.js';
+import { staySlots, stayWindow } from './stayHours.js';
 import { eventActiveOn, eventSlot } from './seasonalEvents.js';
 import { openOn, planMustSees, selectMustSees } from './mustSee.js';
 import { notorietyThreshold } from './scoring/notoriety.js';
@@ -48,7 +49,10 @@ import { dayId } from './stableId.js';
  * temps libre seulement s'il est voulu (rythme tranquille, « Vos envies »).
  * Durées : scoring/duration.js, rythme du séjour (Trip.pace). Événements de
  * saison (input.events, seasonalEvents.js) : proposés le premier jour où ils
- * ont lieu, à leur meilleur créneau, une seule fois.
+ * ont lieu, à leur meilleur créneau, une seule fois. Heures d'arrivée et de
+ * départ (Trip.arrivalTime, Trip.departureTime, facultatives, stayHours.js) :
+ * le premier jour, gabarit décalé après l'arrivée et rien avant elle ; le
+ * dernier jour, activités finies rules.trip.departureMarginMin avant le départ.
  * Aucun lieu n'est répété ; un créneau sans candidat devient
  * un "temps libre" (badge free_time) plutôt qu'un lieu inventé. Dîner
  * "libre" : créneau sans lieu ni badge ("Soirée libre") ; trip.dinner absent
@@ -118,12 +122,13 @@ const followType = (place) => (place.indoor !== true && fitsSlot(place, 'outdoor
  * heure sans insertion, et si route.fits accepte le lieu pendant l'étape
  * (horaires, coucher du soleil).
  * @param {object[]} raw étapes du gabarit (slotStart)
- * @param {{ from: object | null, to: object | null, mode: string, fits: (place: object, start: number, end: number) => boolean }} route
+ * @param {{ from: object | null, to: object | null, mode: string, fits: (place: object, start: number, end: number) => boolean, notBefore: number | null, notAfter: number | null }} route
+ *   notBefore, notAfter : plage du séjour (scheduleDay.js)
  */
-function insertFollowSteps(raw, { from, to, mode, fits }, rules) {
+function insertFollowSteps(raw, { from, to, mode, fits, notBefore, notAfter }, rules) {
   let steps = raw;
   const followIds = new Set();
-  const base = new Map(scheduleDay(raw, { from, to, mode }, rules).steps.map((s) => [s.id, toMinutes(s.start)]));
+  const base = new Map(scheduleDay(raw, { from, to, mode, notBefore, notAfter }, rules).steps.map((s) => [s.id, toMinutes(s.start)]));
   const tolerance = rules.notoriety.mustSee.delayToleranceMin;
   const travel = (a, b) => (a && b ? travelMinutes(a, b, mode, rules) : 0);
   const add = (newStep, maxDetourMin) => {
@@ -139,7 +144,7 @@ function insertFollowSteps(raw, { from, to, mode, fits }, rules) {
     positions.sort((a, b) => a.detour - b.detour || a.k - b.k);
     for (const { k } of positions) {
       const trial = [...steps.slice(0, k + 1), { ...newStep, slotStart: steps[k].slotStart, follow: true }, ...steps.slice(k + 1)];
-      const schedule = scheduleDay(trial, { from, to, mode }, rules);
+      const schedule = scheduleDay(trial, { from, to, mode, notBefore, notAfter }, rules);
       if (schedule.steps.length !== trial.length) continue;
       if (schedule.steps.some((s) => base.has(s.id) && toMinutes(s.start) > base.get(s.id) + tolerance)) continue;
       const mine = schedule.steps.find((s) => s.id === newStep.id);
@@ -266,7 +271,7 @@ export function generateTrip({ trip, places, appellations = [], weatherDays = []
   // Heures de gabarit par type d'étape, repas et dernière visite à l'heure du pays.
   const meals = mealTimesFor(countryCode, rules);
   const lunchShift = Math.max(0, toMinutes(meals.lunch.start) - toMinutes(rules.dayTemplate.lunch));
-  const slots = {
+  const templateSlots = {
     ...rules.dayTemplate,
     lunch: meals.lunch.start,
     outdoor: fromMinutes(toMinutes(rules.dayTemplate.outdoor) + lunchShift),
@@ -274,7 +279,7 @@ export function generateTrip({ trip, places, appellations = [], weatherDays = []
     dinner: meals.dinner.start
   };
   const lunchSlot = meals.lunch.window;
-  const dinnerSlot = dinnerWindow(slots.dinner, rules);
+  const dinnerSlot = dinnerWindow(templateSlots.dinner, rules);
   // Durée du déjeuner au restaurant propre au pays, et rythme du séjour (durées des visites).
   const dayRules = {
     ...rules,
@@ -289,6 +294,10 @@ export function generateTrip({ trip, places, appellations = [], weatherDays = []
   dates.forEach((date, dayIndex) => {
     const { start: startLodging, end: endLodging } = dayLodgings(trip.lodgings, dates, dayIndex);
     const transition = startLodging && endLodging && startLodging.id !== endLodging.id;
+    // Heures d'arrivée (premier jour) et de départ (dernier jour) : plage des activités, et gabarit
+    // décalé après l'arrivée ou avancé avant le départ (créneaux sans la place nécessaire retirés).
+    const stay = stayWindow(trip, date, rules);
+    const { slots, skipped } = staySlots(templateSlots, stay, lunchSlot.end, dayRules);
 
     // Tombée de la nuit : visites en extérieur finies avant outdoorEnd ; après le coucher du soleil,
     // seulement des lieux couverts ou à voir de nuit.
@@ -304,12 +313,14 @@ export function generateTrip({ trip, places, appellations = [], weatherDays = []
       const rain = averageRain(weather, fromMinutes(start), fromMinutes(Math.min(end, 24 * 60 - 1)));
       return rain !== null && rain > rules.weather.rainThresholdPct;
     };
-    const fits = (p, start, end) => {
+    const fitsDay = (p, start, end) => {
       if (outdoorish(p) && end > outdoorEnd) return false;
       if (start >= sunset && !nightOk(p)) return false;
       const state = openingState(placeOpeningHours(p), { date, from: fromMinutes(start), to: fromMinutes(Math.min(end, 24 * 60 - 1)), lat: p.lat, lon: p.lon, countryCode });
       return state === 'open' || (state === 'unknown' && !usuallyClosed(p, date, countryCode));
     };
+    // Plage du séjour (heures d'arrivée et de départ) en plus.
+    const fits = (p, start, end) => !((stay.from !== null && start < stay.from) || (stay.to !== null && end > stay.to)) && fitsDay(p, start, end);
     // Visite ajoutée par la compaction : jamais en plein air sous une pluie annoncée (les créneaux du
     // gabarit, eux, sont adaptés ensuite par l'arbitrage météo).
     const fitsFiller = (p, start, end) => fits(p, start, end) && !(outdoorish(p) && rainy(start, end));
@@ -364,14 +375,18 @@ export function generateTrip({ trip, places, appellations = [], weatherDays = []
     // Sans hébergement : le lieu d'ancrage est la meilleure visite du matin autour de la destination.
     // Détente : avec un dîner au restaurant, un lieu d'où un restaurant est accessible.
     const slotPool = (kind, time) => visits.filter((p) => fitsKind(p, kind) && openAt(time)(p) && (kind !== 'relax' || dinnerReachable(p)));
-    const morning = takeMust(morningKind, slots.culture, startLodging) ?? take(best(slotPool(morningKind, slots.culture), startLodging));
+    // Créneau retiré le jour d'arrivée ou de départ : aucun lieu choisi.
+    const open = (name) => !skipped.has(name);
+    const morning = open('culture') ? (takeMust(morningKind, slots.culture, startLodging) ?? take(best(slotPool(morningKind, slots.culture), startLodging))) : null;
     if (!anchor) anchor = morning;
-    const afternoon =
-      takeEvent('afternoon', slots.outdoor) ?? takeMust(afternoonKind, slots.outdoor, morning ?? startLodging) ?? take(best(slotPool(afternoonKind, slots.outdoor), morning ?? startLodging));
-    const relax =
-      takeEvent('evening', slots.relax) ??
-      takeMust('relax', slots.relax, afternoon ?? morning ?? startLodging) ??
-      take(best(slotPool('relax', slots.relax), afternoon ?? morning ?? startLodging));
+    const afternoon = open('outdoor')
+      ? (takeEvent('afternoon', slots.outdoor) ?? takeMust(afternoonKind, slots.outdoor, morning ?? startLodging) ?? take(best(slotPool(afternoonKind, slots.outdoor), morning ?? startLodging)))
+      : null;
+    const relax = open('relax')
+      ? (takeEvent('evening', slots.relax) ??
+        takeMust('relax', slots.relax, afternoon ?? morning ?? startLodging) ??
+        take(best(slotPool('relax', slots.relax), afternoon ?? morning ?? startLodging)))
+      : null;
 
     // Pause gourmande : restaurant, ou marché où l'on déjeune vraiment (food court, stands :
     // place.mealCapable). Un autre marché devient une visite, et un vrai déjeuner est ajouté.
@@ -390,18 +405,18 @@ export function generateTrip({ trip, places, appellations = [], weatherDays = []
       return m ? { place: m, badges: [], specialties } : null;
     };
     let marketVisit = null;
-    let lunch = pickLunch(kind);
-    if (!lunch && kind === 'market') {
+    let lunch = open('lunch') ? pickLunch(kind) : null;
+    if (open('lunch') && !lunch && kind === 'market') {
       // Aucun marché où déjeuner : le marché du jour devient une visite avant le repas.
       marketVisit = best(markets.filter((p) => !p.mealCapable && openAt(slots.culture)(p)), morning ?? startLodging);
       lunch = pickLunch('restaurant');
     }
-    if (!lunch && trip.lunch === 'both') lunch = pickLunch(kind === 'restaurant' ? 'market' : 'restaurant');
+    if (open('lunch') && !lunch && trip.lunch === 'both') lunch = pickLunch(kind === 'restaurant' ? 'market' : 'restaurant');
 
     // Dîner : restaurant ouvert sur la plage du dîner, jamais déjà proposé (déjeuner compris),
     // près de la dernière étape du jour et de l'hébergement du soir ; garanti s'il en existe un ouvert.
     let dinner = null;
-    if (trip.dinner === 'restaurant') {
+    if (trip.dinner === 'restaurant' && open('dinner')) {
       const last = relax ?? afternoon ?? lunch?.place ?? morning;
       const dinnerNear = [last, endLodging].filter(Boolean);
       const r = restaurantFor('dinner', dinnerSlot, dinnerNear.length ? dinnerNear : [anchor ?? center], last ?? startLodging);
@@ -421,19 +436,21 @@ export function generateTrip({ trip, places, appellations = [], weatherDays = []
     // Soirée libre choisie : aucune proposition, et ce n'est pas un créneau "sans lieu trouvé".
     const freeEvening = () => ({ id: makeId(), type: 'dinner', slotStart: slots.dinner, indoor: null, status: 'planned', customTime: false, locked: false, badges: [] });
     const lunchExtra = lunch ? { badges: lunch.badges, ...(lunch.specialties?.length ? { specialties: lunch.specialties } : {}) } : {};
+    const lunchStep = step('lunch', slots.lunch, lunch?.place ?? null, lunchExtra);
+    if (!lunch) lunchStep.badges = ['free_time'];
+    // Jours d'arrivée et de départ : seulement les créneaux compris entre les deux heures.
     const raw = [
-      step(morningKind, slots.culture, morning),
-      step('lunch', slots.lunch, lunch?.place ?? null, lunchExtra),
-      step(afternoonKind, slots.outdoor, afternoon),
-      step('relax', slots.relax, relax)
-    ];
-    if (!lunch) raw[1].badges = ['free_time'];
-    if (trip.dinner === 'restaurant') raw.push(step('dinner', slots.dinner, dinner?.place ?? null, dinner ? { badges: dinner.badges } : {}));
-    else if (trip.dinner === 'free') raw.push(freeEvening());
+      open('culture') && step(morningKind, slots.culture, morning),
+      open('lunch') && lunchStep,
+      open('outdoor') && step(afternoonKind, slots.outdoor, afternoon),
+      open('relax') && step('relax', slots.relax, relax)
+    ].filter(Boolean);
+    if (open('dinner') && trip.dinner === 'restaurant') raw.push(step('dinner', slots.dinner, dinner?.place ?? null, dinner ? { badges: dinner.badges } : {}));
+    else if (open('dinner') && trip.dinner === 'free') raw.push(freeEvening());
 
     const from = startLodging ? { lat: startLodging.lat, lon: startLodging.lon } : null;
     const to = endLodging ? { lat: endLodging.lat, lon: endLodging.lon } : null;
-    const route = { from, to, mode: trip.mode, fits };
+    const route = { from, to, mode: trip.mode, fits, notBefore: stay.from, notAfter: stay.to };
 
     // Étapes insérées après une étape du gabarit : marché visité, incontournables restants, leurs
     // coups d'œil, puis d'autres coups d'œil proches du trajet. Un lieu qui ne trouve pas sa place est libéré.
@@ -456,7 +473,7 @@ export function generateTrip({ trip, places, appellations = [], weatherDays = []
     }
     const followIds = inserted.followIds;
     const slotOf = new Map(inserted.steps.map((s) => [s.id, s.slotStart]));
-    let schedule = scheduleDay(inserted.steps, { from, to, mode: trip.mode }, dayRules);
+    let schedule = scheduleDay(inserted.steps, { from, to, mode: trip.mode, notBefore: stay.from, notAfter: stay.to }, dayRules);
     // Étape abandonnée (commençant trop tard) : son lieu redevient disponible.
     const kept = new Set(schedule.steps.map((s) => s.id));
     for (const r of inserted.steps) if (!kept.has(r.id) && r.place) used.delete(r.place.id);
@@ -469,8 +486,10 @@ export function generateTrip({ trip, places, appellations = [], weatherDays = []
     if (startLodging) day.startLodgingId = startLodging.id;
     if (endLodging) day.endLodgingId = endLodging.id;
 
-    // Arbitrage météo. Lieux couverts de repli : ouverts aux heures de l'après-midi et du soir (horaires connus).
-    const arbitrated = arbitrateWeather(day, indoor.filter((p) => openAt(slots.outdoor)(p) && openAt(slots.relax)(p)), used, rules);
+    // Arbitrage météo. Lieux couverts de repli : ouverts aux heures de l'après-midi et du soir (horaires connus),
+    // sans la plage du séjour : l'étape garde son début, et sa fin est ramenée avant le départ par le calcul des horaires.
+    const openDuring = (time) => (p) => fitsDay(p, toMinutes(time), toMinutes(time) + durationsFor(p, dayRules).recommendedMin);
+    const arbitrated = arbitrateWeather(day, indoor.filter((p) => openDuring(slots.outdoor)(p) && openDuring(slots.relax)(p)), used, rules);
 
     // Compaction : plus de trou de plus de rules.day.maxGapMin (visites ajoutées, visites allongées,
     // étape suivante avancée ; temps libre seulement s'il est voulu).
@@ -497,12 +516,17 @@ export function generateTrip({ trip, places, appellations = [], weatherDays = []
         lunchFrom: lunchSlot.start,
         // Dîner avancé d'au plus une demi-heure, jamais avant l'heure du pays.
         dinnerFrom: fromMinutes(Math.max(toMinutes(meals.dinner.earliest), toMinutes(slots.dinner) - 30)),
-        freeTime
+        freeTime,
+        notBefore: stay.from,
+        notAfter: stay.to
       },
       dayRules
     );
     for (const p of compacted.added) take(p);
-    schedule = scheduleDay(compacted.steps, { from, to, mode: trip.mode }, dayRules);
+    schedule = scheduleDay(compacted.steps, { from, to, mode: trip.mode, notBefore: stay.from, notAfter: stay.to }, dayRules);
+    // Étape abandonnée au dernier calcul (départ, début trop tardif) : son lieu redevient disponible.
+    const final = new Set(schedule.steps.map((s) => s.id));
+    for (const r of compacted.steps) if (!final.has(r.id) && r.place) used.delete(r.place.id);
     // Trou que rien n'a pu combler (aucun lieu possible) : « Temps libre » visible, sans lieu ni trajet.
     day.steps = schedule.steps.flatMap((s, i) => {
       const prev = schedule.steps[i - 1];

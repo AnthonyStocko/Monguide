@@ -63,6 +63,22 @@ describe('validateTripRequest', () => {
     expect(validateTripRequest({ ...valid(), pace: 'fast' }, RULES)).toEqual(['pace']);
   });
 
+  it('heures d’arrivée et de départ facultatives : "HH:mm", sinon refusées', () => {
+    expect(validateTripRequest({ ...valid(), arrivalTime: '14:30', departureTime: '09:00' }, RULES)).toEqual([]);
+    expect(validateTripRequest({ ...valid(), arrivalTime: '14:30' }, RULES)).toEqual([]);
+    for (const bad of ['', '24:00', '9:00', 930, null]) {
+      expect(validateTripRequest({ ...valid(), arrivalTime: bad }, RULES)).toEqual(['arrivalTime']);
+      expect(validateTripRequest({ ...valid(), departureTime: bad }, RULES)).toEqual(['departureTime']);
+    }
+  });
+
+  it('séjour d’un jour : heure de départ après l’heure d’arrivée', () => {
+    const oneDay = { ...valid(), endDate: '2026-10-06', lodgings: [] };
+    expect(validateTripRequest({ ...oneDay, arrivalTime: '10:00', departureTime: '18:00' }, RULES)).toEqual([]);
+    expect(validateTripRequest({ ...oneDay, arrivalTime: '18:00', departureTime: '18:00' }, RULES)).toEqual(['departureTime']);
+    expect(validateTripRequest({ ...oneDay, arrivalTime: '18:00', departureTime: '10:00' }, RULES)).toEqual(['departureTime']);
+  });
+
   it('refuse deux hébergements pour la même nuit', () => {
     const t = valid();
     t.lodgings.push({ ...t.lodgings[0], id: 'l2' });

@@ -70,6 +70,22 @@ describe('applyReview : cas précis', () => {
     expect(shifted.review.appliedOps.map((o) => o.op)).toEqual(['shift']);
   });
 
+  it('heures d’arrivée et de départ du séjour : aucune étape déplacée avant l’arrivée ni finie après le départ moins la marge', () => {
+    const t = { ...sample(), arrivalTime: '09:50', departureTime: '20:30' };
+    const early = run(t, ok([{ op: 'shift', step: 'culture', newStart: '09:45', reason: 'Plus tôt.' }]));
+    expect(early.review.rejectedOps.map((o) => o.rejection)).toEqual(['stay_hours']);
+    expect(early.days).toEqual(t.days);
+    const fine = run(t, ok([{ op: 'shift', step: 'culture', newStart: '09:55', reason: 'Plus tôt.' }]));
+    expect(fine.review.appliedOps.map((o) => o.op)).toEqual(['shift']);
+    // Dernier jour : fin à 19:30 au plus tard (départ 20:30, marge d'une heure).
+    const late = run(t, ok([{ op: 'shift', step: 'd2-relax', newStart: '18:15', reason: 'Plus tard.' }]));
+    expect(late.review.rejectedOps.map((o) => o.rejection)).toEqual(['stay_hours']);
+    const inTime = run(t, ok([{ op: 'shift', step: 'd2-relax', newStart: '18:00', reason: 'Plus tard.' }]));
+    expect(inTime.review.appliedOps.map((o) => o.op)).toEqual(['shift']);
+    // Sans heure, le même décalage est accepté.
+    expect(run(sample(), ok([{ op: 'shift', step: 'culture', newStart: '09:45', reason: 'x' }])).review.appliedOps).toHaveLength(1);
+  });
+
   it('identifiant inventé (étape ou candidat) : rejeté', () => {
     const r = run(sample(), ok([
       { op: 'replace', step: 'tour-eiffel', candidate: 'noon', reason: 'x' },
