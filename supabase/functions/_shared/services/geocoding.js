@@ -2,6 +2,7 @@ import { ExternalError } from '../errors.js';
 import { fetchExternalJson } from '../http.js';
 import { log } from '../log.js';
 import { ignReverseAddress, ignReverseCity, ignSearchAddresses, ignSearchCities } from './geocodingIgn.js';
+import { openMeteoSearchCities } from './geocodingOpenMeteo.js';
 
 /**
  * Recherche de destination avec Photon (photon.komoot.io, données
@@ -15,7 +16,10 @@ import { ignReverseAddress, ignReverseCity, ignSearchAddresses, ignSearchCities 
  * SECOURS : si Photon est indisponible (panne, 5xx, ou 403/429 quand
  * l'instance publique refuse les serveurs Supabase), chaque recherche est
  * refaite auprès du géocodeur de l'IGN (services/geocodingIgn.js), qui ne
- * couvre que la France. Les résultats de secours sont repérables avec
+ * couvre que la France. La recherche de communes interroge EN PLUS le
+ * géocodage d'Open-Meteo (services/geocodingOpenMeteo.js), qui couvre tous
+ * les pays (Bruxelles, Liège, Genève…) : sans lui, aucune destination hors
+ * de France n'était proposée. Les résultats de secours sont repérables avec
  * isFallback(), pour ne les garder en cache que peu de temps.
  */
 const PHOTON_URL = () => globalThis.Deno?.env.get('PHOTON_URL') ?? 'https://photon.komoot.io';
@@ -174,11 +178,11 @@ async function photonReverseAddress(point, lang) {
   return (json.features ?? []).map(photonToAddress).filter(Boolean).slice(0, 1);
 }
 
-/** Résultats obtenus par le secours (IGN), à ne pas garder longtemps en cache. */
+/** Résultats obtenus par le secours (IGN, Open-Meteo), à ne pas garder longtemps en cache. */
 const fallbackResults = new WeakSet();
 
 /**
- * Les résultats viennent-ils du secours IGN (Photon indisponible) ?
+ * Les résultats viennent-ils du secours (IGN, Open-Meteo : Photon indisponible) ?
  * @param {unknown} results
  */
 export function isFallback(results) {
@@ -186,23 +190,58 @@ export function isFallback(results) {
 }
 
 /**
- * Appelle Photon ; s'il est indisponible, appelle le secours IGN. Une erreur
+ * Appelle Photon ; s'il est indisponible, appelle le secours. Une erreur
  * du secours est renvoyée telle quelle (502 external_unavailable).
  * @template T
  * @param {() => Promise<T[]>} primary
  * @param {() => Promise<T[]>} fallback
+ * @param {string} [to] source(s) du secours, pour le journal
  * @returns {Promise<T[]>}
  */
-async function withFallback(primary, fallback) {
+async function withFallback(primary, fallback, to = 'ign') {
   try {
     return await primary();
   } catch (err) {
     if (!(err instanceof ExternalError)) throw err;
-    log('warn', 'geocode_fallback', { from: 'photon', to: 'ign', upstreamStatus: err.upstreamStatus, failure: err.failure });
+    log('warn', 'geocode_fallback', { from: 'photon', to, upstreamStatus: err.upstreamStatus, failure: err.failure });
     const results = await fallback();
     fallbackResults.add(results);
     return results;
   }
+}
+
+/**
+ * Alterne les résultats de plusieurs listes (1er de chacune, puis 2e…).
+ * @template T
+ * @param {T[][]} lists
+ * @returns {T[]}
+ */
+function interleave(lists) {
+  const out = [];
+  const longest = Math.max(0, ...lists.map((l) => l.length));
+  for (let i = 0; i < longest; i += 1) for (const list of lists) if (i < list.length) out.push(list[i]);
+  return out;
+}
+
+/**
+ * Secours de la recherche de communes : Open-Meteo (tous les pays) et IGN
+ * (toutes les communes de France) interrogés ensemble, résultats alternés
+ * (Open-Meteo d'abord) et dédoublonnés. Il suffit que l'un des deux réponde ;
+ * si aucun ne répond, l'erreur de l'IGN est renvoyée (502).
+ * @param {string} q
+ * @param {string} lang
+ * @param {number} maxResults
+ */
+async function fallbackSearchCities(q, lang, maxResults) {
+  const outcomes = await Promise.allSettled([openMeteoSearchCities(q, lang, maxResults), ignSearchCities(q, lang, maxResults)]);
+  const bug = outcomes.find((o) => o.status === 'rejected' && !(o.reason instanceof ExternalError));
+  if (bug) throw bug.reason;
+  const ok = outcomes.filter((o) => o.status === 'fulfilled').map((o) => o.value);
+  if (ok.length === 0) throw outcomes[1].reason;
+  for (const o of outcomes) {
+    if (o.status === 'rejected') log('warn', 'geocode_fallback_partial', { source: o.reason.source, upstreamStatus: o.reason.upstreamStatus, failure: o.reason.failure });
+  }
+  return unique(interleave(ok)).slice(0, maxResults);
 }
 
 /**
@@ -215,7 +254,8 @@ async function withFallback(primary, fallback) {
 export function searchCities(q, lang, maxResults) {
   return withFallback(
     () => photonSearchCities(q, lang, maxResults),
-    () => ignSearchCities(q, lang, maxResults)
+    () => fallbackSearchCities(q, lang, maxResults),
+    'open-meteo+ign'
   );
 }
 

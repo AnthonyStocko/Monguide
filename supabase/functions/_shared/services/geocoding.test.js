@@ -135,25 +135,87 @@ describe('secours IGN quand Photon est indisponible', () => {
   };
   const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
 
+  /** Réponses par hôte appelé (Photon, Open-Meteo, IGN) : une réponse neuve à chaque appel. */
+  const route = (byHost) =>
+    fetchMock.mockImplementation(async (url) => {
+      const host = new URL(url).host;
+      const key = Object.keys(byHost).find((k) => host.includes(k));
+      if (!key) throw new Error(`hôte inattendu : ${host}`);
+      return byHost[key]();
+    });
+  const om = (name, extra = {}) => ({
+    name,
+    latitude: 50.85045,
+    longitude: 4.34878,
+    feature_code: 'PPLC',
+    country_code: 'BE',
+    country: 'Belgique',
+    admin1: 'Bruxelles-Capitale',
+    admin2: 'Bruxelles-Capitale',
+    timezone: 'Europe/Brussels',
+    ...extra
+  });
+  const calledHosts = () => fetchMock.mock.calls.map(([url]) => new URL(url).host);
+
   it('Photon refuse (403) : les communes viennent de l\'IGN, marquées comme secours', async () => {
-    fetchMock.mockResolvedValueOnce(json({}, 403)).mockResolvedValueOnce(json({ features: [caen] }));
+    route({ photon: () => json({}, 403), 'open-meteo': () => json({ generationtime_ms: 0.1 }), geopf: () => json({ features: [caen] }) });
     const results = await searchCities('caen', 'fr', 10);
     expect(results).toEqual([{ name: 'Caen', region: 'Calvados', country: 'France', countryCode: 'FR', lat: 49.181, lon: -0.363 }]);
     expect(isFallback(results)).toBe(true);
-    expect(fetchMock.mock.calls).toHaveLength(2);
-    const url = new URL(fetchMock.mock.calls[1][0]);
-    expect(url.origin + url.pathname).toBe('https://data.geopf.fr/geocodage/search');
-    expect(url.searchParams.get('type')).toBe('municipality');
+    const ign = new URL(fetchMock.mock.calls.find(([url]) => url.includes('geopf'))[0]);
+    expect(ign.origin + ign.pathname).toBe('https://data.geopf.fr/geocodage/search');
+    expect(ign.searchParams.get('type')).toBe('municipality');
+  });
+
+  it('Photon refuse (403) : « Bruxelles » est proposée (secours Open-Meteo, hors de France)', async () => {
+    // Bug : le secours IGN ne couvre que la France, aucune suggestion pour Bruxelles.
+    route({ photon: () => json({}, 403), 'open-meteo': () => json({ results: [om('Bruxelles')] }), geopf: () => json({ features: [] }) });
+    const results = await searchCities('Bruxelles', 'fr', 10);
+    expect(results).toEqual([{ name: 'Bruxelles', region: 'Bruxelles-Capitale', country: 'Belgique', countryCode: 'BE', lat: 50.85045, lon: 4.34878 }]);
+    expect(isFallback(results)).toBe(true);
+    const url = new URL(fetchMock.mock.calls.find(([u]) => u.includes('open-meteo'))[0]);
+    expect(url.origin + url.pathname).toBe('https://geocoding-api.open-meteo.com/v1/search');
+    expect(Object.fromEntries(url.searchParams)).toEqual({ name: 'Bruxelles', count: '20', language: 'fr', format: 'json' });
+  });
+
+  it('variantes multilingues : « Brussel » est transmis tel quel et donne Bruxelles (en anglais : Brussels)', async () => {
+    route({ photon: () => json({}, 403), 'open-meteo': () => json({ results: [om('Brussels', { country: 'Belgium', admin2: 'Brussels Capital' })] }), geopf: () => json({ features: [] }) });
+    const results = await searchCities('Brussel', 'en', 10);
+    expect(results.map((r) => [r.name, r.country, r.countryCode])).toEqual([['Brussels', 'Belgium', 'BE']]);
+    const url = new URL(fetchMock.mock.calls.find(([u]) => u.includes('open-meteo'))[0]);
+    expect(url.searchParams.get('name')).toBe('Brussel');
+    expect(url.searchParams.get('language')).toBe('en');
+  });
+
+  it('Open-Meteo et IGN ensemble : résultats alternés, doublons retirés, limite respectée', async () => {
+    const annecyOm = om('Annecy', { latitude: 45.9, longitude: 6.12, feature_code: 'PPLA2', country_code: 'FR', country: 'France', admin1: 'Auvergne-Rhône-Alpes', admin2: 'Haute-Savoie' });
+    const annecyUs = om('Annecy', { latitude: 40, longitude: -75, feature_code: 'PPL', country_code: 'US', country: 'États-Unis', admin1: 'Pennsylvanie', admin2: undefined });
+    const ign = (name, context) => ({ properties: { type: 'municipality', name, city: name, context }, geometry: { coordinates: [6.1, 45.9] } });
+    route({
+      photon: () => json({}, 429),
+      'open-meteo': () => json({ results: [annecyOm, annecyUs] }),
+      geopf: () => json({ features: [ign('Annecy', '74, Haute-Savoie, Auvergne-Rhône-Alpes'), ign('Annecy-le-Vieux', '74, Haute-Savoie, Auvergne-Rhône-Alpes')] })
+    });
+    const results = await searchCities('Annecy', 'fr', 2);
+    expect(results.map((r) => `${r.name}|${r.region}|${r.countryCode}`)).toEqual(['Annecy|Haute-Savoie|FR', 'Annecy|Pennsylvanie|US']);
+  });
+
+  it('Open-Meteo indisponible : l\'IGN suffit (et inversement)', async () => {
+    route({ photon: () => json({}, 403), 'open-meteo': () => json({}, 429), geopf: () => json({ features: [caen] }) });
+    expect((await searchCities('caen', 'fr', 10)).map((r) => r.name)).toEqual(['Caen']);
+
+    route({ photon: () => json({}, 403), 'open-meteo': () => json({ results: [om('Bruxelles')] }), geopf: () => json({}, 403) });
+    expect((await searchCities('Bruxelles', 'fr', 10)).map((r) => r.name)).toEqual(['Bruxelles']);
   });
 
   it('Photon répond : pas de secours', async () => {
     fetchMock.mockResolvedValue(json({ features: [] }));
     const results = await searchCities('caen', 'fr', 10);
     expect(isFallback(results)).toBe(false);
-    expect(fetchMock.mock.calls).toHaveLength(1);
+    expect(calledHosts()).toEqual(['photon.komoot.io']);
   });
 
-  it('Photon et l\'IGN indisponibles : 502 external_unavailable (source ign)', async () => {
+  it('Photon, Open-Meteo et l\'IGN indisponibles : 502 external_unavailable', async () => {
     fetchMock.mockResolvedValue(json({}, 403));
     await expect(searchCities('caen', 'fr', 10)).rejects.toMatchObject({ status: 502, code: 'external_unavailable', source: 'ign' });
   });

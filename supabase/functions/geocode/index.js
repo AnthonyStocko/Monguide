@@ -25,7 +25,7 @@ function withTimezones(results, ttlSec) {
 
 /**
  * Durée de cache : normale pour Photon, courte pour les résultats du secours
- * IGN (France seulement), pour retrouver tous les pays dès le retour de Photon.
+ * (IGN, Open-Meteo), pour retrouver les résultats de Photon dès son retour.
  */
 function geocodeTtl(rules) {
   // Valeurs par défaut de rules.js si la configuration en cache (5 min) date

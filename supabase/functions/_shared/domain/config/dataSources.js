@@ -11,7 +11,7 @@
 export const DATA_SOURCES = Object.freeze([
   { id: 'osm', name: 'OpenStreetMap', holder: '© contributeurs OpenStreetMap', license: 'ODbL 1.0', url: 'https://www.openstreetmap.org/copyright', scope: 'all' },
   { id: 'photon', name: 'Photon (komoot)', holder: 'données © contributeurs OpenStreetMap', license: 'ODbL 1.0', url: 'https://photon.komoot.io', scope: 'all' },
-  { id: 'openMeteo', name: 'Open-Meteo', holder: 'Open-Meteo.com', license: 'CC BY 4.0', url: 'https://open-meteo.com', scope: 'all' },
+  { id: 'openMeteo', name: 'Open-Meteo', holder: 'Open-Meteo.com ; communes : GeoNames', license: 'CC BY 4.0', url: 'https://open-meteo.com', scope: 'all' },
   { id: 'nagerDate', name: 'Nager.Date', holder: 'Nager.Date', license: 'MIT', url: 'https://date.nager.at', scope: 'all' },
   { id: 'ademe', name: 'Base Carbone®', holder: 'ADEME', license: 'Licence Ouverte (Etalab)', url: 'https://base-empreinte.ademe.fr', scope: 'all' },
   { id: 'culture', name: 'Mérimée et Muséofile', holder: 'Ministère de la Culture', license: 'Licence Ouverte (Etalab)', url: 'https://www.data.gouv.fr', scope: 'fr' },
