@@ -205,3 +205,33 @@ rappel de réservation des dîners de groupe.
    `store/listing.md` (« Séjours plus malins : les incontournables d'abord,
    des journées mieux rythmées, et les visites calées sur la tombée de la
    nuit. »).
+
+## 10. Mise à jour 1.5.0 : remplacement d'étape libre, heures du séjour
+
+L'application Android embarque son code (Capacitor, `webDir: dist`, aucune
+adresse distante) : une évolution de `src/` n'atteint les téléphones Android
+qu'avec une nouvelle version sur Google Play. Le serveur (Supabase) et la
+version web (Cloudflare, service worker avec bandeau « Mettre à jour ») sont,
+eux, déployés à chaque push sur `main`. Depuis la 1.4.0, la 1.5.0 apporte le
+remplacement d'une étape par un lieu de toute catégorie ou saisi librement, les
+heures d'arrivée et de départ du séjour, la suppression d'un séjour depuis son
+écran, le lien « Voir sur Instagram » des étapes et la recherche de villes hors
+de France (Bruxelles).
+
+1. [ ] **Serveur et version web à jour** : workflow « Déploiement du serveur »
+   et « Workers Builds: monguide » réussis sur le dernier commit de `main`.
+2. [ ] **Sécurité des données** : rien à changer (le lieu saisi librement est
+   une étape personnelle, déjà déclarée ; le lien Instagram ne transmet aucune
+   donnée de l'utilisateur).
+3. [ ] **Essais sur appareil** (APK release de test) : « Remplacer » une
+   étape, filtres « Suggestions », « Tous les lieux » et par type ; « Lieu
+   absent de la liste ? » : nom saisi, l'étape devient personnelle à la même
+   heure ; séjour avec heure d'arrivée et de départ, premier et dernier jour
+   raccourcis ; suppression d'un séjour avec confirmation ; « Bruxelles »
+   proposé dans la recherche de destination.
+4. [ ] **Version** : `git tag v1.5.0 && git push origin v1.5.0` (versionName
+   1.5.0, versionCode = numéro d'exécution de `release.yml`).
+5. [ ] **Play Console** : téléverser l'`.aab` (artefact `mon-guide-1.5.0-aab`)
+   en production, notes de version de `store/listing.md` (« Nouveau :
+   remplacez une étape par un lieu de n'importe quelle catégorie, ou par un
+   lieu saisi librement… »), puis envoyer pour examen.
