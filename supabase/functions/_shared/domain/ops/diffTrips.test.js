@@ -8,7 +8,7 @@ import { migrate } from '../migrations.js';
 import { setStepStatus } from '../reevaluatePlanning.js';
 import { insertWithoutReplan, removePersonalStep, replanDay } from '../replanDay.js';
 import { replanLodgings } from '../replanLodgings.js';
-import { replaceStepPlace } from '../replaceStep.js';
+import { replaceStepPlace, replaceStepWithCustomPlace } from '../replaceStep.js';
 import { at, bistro, dayWithDinner, FRIEND_KM, personal, place, rules, standardDay, step, trip as fixtureTrip } from '../testing/dayFixture.js';
 import { applyOps } from './applyOps.js';
 import { diffTrips } from './diffTrips.js';
@@ -55,6 +55,21 @@ describe('diffTrips : chaque action de l’écran donne des opérations qui la r
     const after = replaceStepPlace(t, 0, 0, near, rules);
     const { ops } = expectRoundTrip(t, after);
     expect(ops.map((o) => o.type)).toEqual(['replaceStep', 'updateCandidates']);
+  });
+
+  it('remplacer une étape par un lieu d’une autre catégorie (le type de l’étape suit)', () => {
+    const t = makeTrip();
+    const after = replaceStepPlace(t, 0, 1, near, rules);
+    expect(after.days[0].steps[1].type).toBe('culture');
+    const { ops } = expectRoundTrip(t, after);
+    expect(ops.map((o) => o.type)).toEqual(['replaceStep', 'updateStep', 'updateCandidates']);
+  });
+
+  it('remplacer une étape par un lieu saisi librement (avec ou sans adresse)', () => {
+    const t = makeTrip();
+    expectRoundTrip(t, replaceStepWithCustomPlace(t, 0, 0, { name: 'Atelier de poterie', location: { address: '12 rue Nationale', ...at(0.5) } }, rules));
+    const { summaries } = expectRoundTrip(t, replaceStepWithCustomPlace(t, 0, 2, { name: 'Pique-nique chez Marie' }, rules));
+    expect(summaries.join(' ')).toContain('Pique-nique chez Marie');
   });
 
   it('ajouter une étape personnelle avec réajustement (replanDay + Appliquer)', () => {

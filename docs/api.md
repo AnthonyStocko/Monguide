@@ -785,7 +785,7 @@ Seul chemin d'écriture des séjours pour l'application (Prompt 8.0, Bloc B).
 | `removeStep` | `stepId` | supprime une étape |
 | `moveStep` | `stepId`, `toDayId`, `afterStepId`, `start`, `end`, `customTime?` | déplace (autre position, autre horaire ou autre journée) |
 | `setStepTime` | `stepId`, `start`, `end`, `customTime?` | horaire (« HH:mm », à cheval sur minuit accepté) |
-| `replaceStep` | `stepId`, `place` (null : sans lieu, « Soirée libre » pour un dîner) | autre lieu : remplacement, suggestion météo acceptée, choix du restaurant du dîner |
+| `replaceStep` | `stepId`, `place` (null : sans lieu, « Soirée libre » pour un dîner) | autre lieu : remplacement, suggestion météo acceptée, choix du restaurant du dîner ; un lieu d'une autre catégorie ou saisi librement (étape devenue personnelle) est accompagné d'un `updateStep` (`type`, `title`…) |
 | `setStepDone` | `stepId`, `status` (`planned` \| `done` \| `skipped`), `completedAt?` (heure de la destination) | étape validée, passée ou remise à faire (partagé entre participants) |
 | `updateStep` | `stepId`, `set?`, `unset?` | autres champs : `type`, `title`, `note`, `indoor`, `badges`, `conflicts`, `customTime`, `locked`, `specialties`, `category`, `source` |
 | `setDayWeather` | `dayId`, `weatherAvailable`, `weather` | prévisions du jour |

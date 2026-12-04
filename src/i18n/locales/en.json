@@ -798,7 +798,25 @@
     "distance": "{{km}} km away",
     "more": "More choices",
     "loading": "Searching…",
-    "offline": "“More choices” needs a connection."
+    "offline": "“More choices” needs a connection.",
+    "filters": {
+      "label": "Types of places shown",
+      "suggested": "Suggestions",
+      "all": "All places"
+    },
+    "custom": {
+      "title": "Place not in the list?",
+      "hint": "Type it in: the stop becomes a personal stop at the same time, which you can edit later.",
+      "label": "Place name",
+      "placeholder": "e.g. Pottery workshop",
+      "count": "{{count}} / {{max}} characters",
+      "placeTitle": "Address (optional)",
+      "submit": "Replace with this place",
+      "errors": {
+        "required": "Enter the name of the place.",
+        "tooLong": "The name must not exceed {{max}} characters."
+      }
+    }
   },
   "trips": {
     "title": "My trips",

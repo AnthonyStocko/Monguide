@@ -798,7 +798,25 @@
     "distance": "à {{km}} km",
     "more": "Plus de choix",
     "loading": "Recherche…",
-    "offline": "« Plus de choix » nécessite une connexion."
+    "offline": "« Plus de choix » nécessite une connexion.",
+    "filters": {
+      "label": "Types de lieux proposés",
+      "suggested": "Suggestions",
+      "all": "Tous les lieux"
+    },
+    "custom": {
+      "title": "Lieu absent de la liste ?",
+      "hint": "Saisissez-le librement : l’étape devient une étape personnelle, à la même heure, que vous pourrez modifier ensuite.",
+      "label": "Nom du lieu",
+      "placeholder": "Ex. Atelier de poterie",
+      "count": "{{count}} / {{max}} caractères",
+      "placeTitle": "Adresse (facultative)",
+      "submit": "Remplacer par ce lieu",
+      "errors": {
+        "required": "Saisissez le nom du lieu.",
+        "tooLong": "Le nom ne doit pas dépasser {{max}} caractères."
+      }
+    }
   },
   "trips": {
     "title": "Mes séjours",

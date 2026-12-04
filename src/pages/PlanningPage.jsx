@@ -11,7 +11,7 @@ import { recomputeTravel } from '@domain/dayEdits.js';
 import { reevaluatePlanning, setStepStatus } from '@domain/reevaluatePlanning.js';
 import { insertWithoutReplan, removePersonalStep, replanDay } from '@domain/replanDay.js';
 import { replanLodgings } from '@domain/replanLodgings.js';
-import { replaceStepPlace } from '@domain/replaceStep.js';
+import { replaceStepPlace, replaceStepWithCustomPlace } from '@domain/replaceStep.js';
 import { fromMinutes, nowInZone, toMinutes } from '@domain/time.js';
 import { dayWeather } from '@domain/weatherArbitration.js';
 import Page from '../components/layout/Page.jsx';
@@ -474,8 +474,13 @@ export default function PlanningPage() {
           trip={trip}
           dayIndex={day}
           stepIndex={dialog.stepIndex}
+          rules={rules}
           onPick={async (place) => {
             await save(replaceStepPlace(trip, day, dialog.stepIndex, place, rules), trip);
+            setDialog(null);
+          }}
+          onPickCustom={async (custom) => {
+            await save(replaceStepWithCustomPlace(trip, day, dialog.stepIndex, custom, rules), trip);
             setDialog(null);
           }}
           onClose={() => setDialog(null)}
