@@ -1,0 +1,249 @@
+# MODÈLE à copier tel quel à la place de .github/workflows/release.yml
+# (marche à suivre : store/publication-automatique.md). Il reprend tout ce que fait
+# release.yml et y ajoute l'envoi sur Google Play.
+#
+# Release Google Play : Android App Bundle (.aab) signé, construit puis envoyé sur une
+# piste de TEST de Google Play (jamais directement en production) ; la production se
+# fait ensuite par une promotion, sans nouveau build.
+#
+# Déclenchement (jamais à chaque commit) :
+#   - tag Git "vX.Y.Z" (git tag v1.6.0 && git push origin v1.6.0) : build + test interne ;
+#   - Actions > Release Google Play > Run workflow, au choix :
+#       publier-en-test : build depuis la branche choisie (versionName = package.json)
+#                         + piste test interne ou test fermé ;
+#       promouvoir      : version déjà testée → test fermé ou production
+#                         (déploiement progressif selon le pourcentage) ;
+#       verifier-acces  : vérifie le compte de service, sans rien publier.
+#
+# - versionName = tag sans le "v" (sinon "version" de package.json), aussi affichée dans
+#   l'application et envoyée au serveur (en-tête x-monguide-app) ;
+# - versionCode = plus grand versionCode déjà connu de Google Play + 1, lu par l'API
+#   (scripts/play/cli.js version-code) : il augmente à chaque envoi, quel que soit le
+#   numéro d'exécution du workflow.
+# - Notes de version : blocs notes:fr et notes:en de store/listing.md.
+#
+# Secrets GitHub du dépôt (Settings > Secrets and variables > Actions > Repository secrets),
+# exposés uniquement aux étapes qui en ont besoin (env:) :
+#   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY : URL et clé publique Supabase ;
+#   ANDROID_KEYSTORE_BASE64 : keystore d'upload encodé en base64 (base64 -w0 upload-keystore.jks) ;
+#   ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD ;
+#   PLAY_SERVICE_ACCOUNT_JSON : clé JSON du compte de service Google Play, collée telle quelle.
+# Le keystore n'est jamais versionné : il est décodé dans un dossier temporaire du
+# runner, puis effacé. Le JSON du compte de service n'est jamais écrit sur le disque :
+# scripts/play/cli.js le lit dans la variable d'environnement. Aucune action tierce
+# ne reçoit de secret (seulement des actions officielles actions/*).
+
+name: Release Google Play
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'publier-en-test : construire et envoyer en test ; promouvoir : version testée → test fermé ou production ; verifier-acces : tester le compte de service'
+        type: choice
+        options: [publier-en-test, promouvoir, verifier-acces]
+        default: publier-en-test
+      piste_test:
+        description: 'publier-en-test : internal = test interne, alpha = test fermé'
+        type: choice
+        options: [internal, alpha]
+        default: internal
+      depuis:
+        description: 'promouvoir : piste où la version a été testée'
+        type: choice
+        options: [internal, alpha]
+        default: internal
+      vers:
+        description: 'promouvoir : piste de destination'
+        type: choice
+        options: [production, alpha]
+        default: production
+      version_code:
+        description: 'promouvoir : versionCode à promouvoir (vide = la plus récente de la piste de test)'
+        required: false
+        default: ''
+      pourcentage:
+        description: 'promouvoir : part des utilisateurs (1 à 100 ; moins de 100 = déploiement progressif)'
+        required: false
+        default: '20'
+
+# Un seul envoi à la fois : deux builds simultanés prendraient le même versionCode.
+concurrency:
+  group: release-google-play
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    if: github.event_name == 'push' || inputs.action == 'publier-en-test'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Vérifier la présence du dossier android/
+        run: |
+          if [ ! -f android/gradlew ] || [ ! -f android/app/build.gradle ]; then
+            echo "::error::Le dossier android/ est absent du dépôt (créé une fois par npx cap add android, puis versionné)."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Tests
+        run: npm test
+
+      - name: versionName (tag ou package.json)
+        id: version
+        run: node scripts/play/cli.js version-name
+
+      - name: versionCode suivant (lu sur Google Play)
+        id: code
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: node scripts/play/cli.js version-code
+
+      - name: Build web
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          MONGUIDE_VERSION: ${{ steps.version.outputs.name }}
+        run: |
+          if [ -z "$VITE_SUPABASE_URL" ] || [ -z "$VITE_SUPABASE_ANON_KEY" ]; then
+            echo "::error::Secrets VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY manquants."
+            exit 1
+          fi
+          npm run build
+
+      - name: Synchroniser Capacitor
+        run: npx cap sync android
+
+      - name: Keystore d'upload (depuis les secrets)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Secrets du keystore manquants (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD)."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload-keystore.jks"
+          # Lu par android/app/build.gradle ; fichier exclu de Git (android/.gitignore).
+          {
+            echo "storeFile=$RUNNER_TEMP/upload-keystore.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > android/keystore.properties
+
+      - name: Construire l'App Bundle et l'APK release (minifiés, signés)
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew bundleRelease assembleRelease --no-daemon \
+            -PmonguideVersionCode=${{ steps.code.outputs.code }} \
+            -PmonguideVersionName=${{ steps.version.outputs.name }}
+
+      - name: Vérifier la signature
+        working-directory: android/app/build/outputs
+        run: |
+          keytool -printcert -jarfile bundle/release/app-release.aab | head -5
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$apksigner" verify --print-certs apk/release/app-release.apk | head -3
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$aapt2" dump badging apk/release/app-release.apk | head -1
+
+      - name: Effacer le keystore du runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload-keystore.jks" android/keystore.properties
+
+      - name: Renommer
+        run: |
+          mkdir -p release
+          cp android/app/build/outputs/bundle/release/app-release.aab "release/mon-guide-${{ steps.version.outputs.name }}.aab"
+          cp android/app/build/outputs/apk/release/app-release.apk "release/mon-guide-${{ steps.version.outputs.name }}-release.apk"
+
+      # Artefacts gardés comme avant : APK release pour tester la version minifiée sur un
+      # téléphone, .aab en secours (téléversement manuel dans la Play Console).
+      - name: Publier l'App Bundle (artefact)
+        uses: actions/upload-artifact@v7
+        with:
+          name: mon-guide-${{ steps.version.outputs.name }}-aab
+          path: release/mon-guide-${{ steps.version.outputs.name }}.aab
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publier l'APK release (artefact de test)
+        uses: actions/upload-artifact@v7
+        with:
+          name: mon-guide-${{ steps.version.outputs.name }}-release-apk
+          path: release/mon-guide-${{ steps.version.outputs.name }}-release.apk
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Envoyer sur la piste de test Google Play
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          PISTE: ${{ inputs.piste_test || 'internal' }}
+        run: |
+          node scripts/play/cli.js publish \
+            --aab "release/mon-guide-${{ steps.version.outputs.name }}.aab" \
+            --track "$PISTE" \
+            --version-name "${{ steps.version.outputs.name }}" \
+            --version-code "${{ steps.code.outputs.code }}"
+
+  promote:
+    if: github.event_name == 'workflow_dispatch' && inputs.action == 'promouvoir'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Promouvoir la version testée
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          DEPUIS: ${{ inputs.depuis }}
+          VERS: ${{ inputs.vers }}
+          VERSION_CODE: ${{ inputs.version_code }}
+          POURCENTAGE: ${{ inputs.pourcentage }}
+        run: |
+          node scripts/play/cli.js promote --from "$DEPUIS" --to "$VERS" \
+            --version-code "$VERSION_CODE" --percent "$POURCENTAGE"
+
+  check:
+    if: github.event_name == 'workflow_dispatch' && inputs.action == 'verifier-acces'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Vérifier l'accès du compte de service (lecture seule)
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: node scripts/play/cli.js version-code

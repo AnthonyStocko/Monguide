@@ -235,3 +235,9 @@ de France (Bruxelles).
    en production, notes de version de `store/listing.md` (« Nouveau :
    remplacez une étape par un lieu de n'importe quelle catégorie, ou par un
    lieu saisi librement… »), puis envoyer pour examen.
+
+   Si la publication automatique est installée
+   (`store/publication-automatique.md`), les étapes 4 et 5 deviennent : Run
+   workflow « Release Google Play » sur `main`, action `publier-en-test`
+   (test interne, notes de version reprises), recette sur téléphone, puis
+   action `promouvoir` vers `production`.
