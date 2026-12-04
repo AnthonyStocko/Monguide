@@ -63,11 +63,15 @@ VOS DONNÉES
 Les temps de trajet et les informations des lieux sont indicatifs : vérifiez-les avant de vous déplacer.
 <!-- /long:fr -->
 
-### Notes de version (1.4.0)
+### Notes de version (1.5.0)
 
 <!-- notes:fr -->
-Séjours plus malins : les incontournables d'abord, des journées mieux rythmées, et les visites calées sur la tombée de la nuit.
+Nouveau : remplacez une étape par un lieu de n'importe quelle catégorie, ou par un lieu saisi librement. Indiquez vos heures d'arrivée et de départ, supprimez un séjour depuis son écran, et trouvez plus de villes hors de France, comme Bruxelles.
 <!-- /notes:fr -->
+
+Notes précédentes (1.4.0) : « Séjours plus malins : les incontournables
+d'abord, des journées mieux rythmées, et les visites calées sur la tombée de
+la nuit. »
 
 Notes précédentes (1.3.0) : « Nouveau : voyez les avis d'un restaurant sur
 Google Maps ou Tripadvisor en un appui. »
@@ -138,11 +142,14 @@ YOUR DATA
 Travel times and place information are indicative: check them before you go.
 <!-- /long:en -->
 
-### Release notes (1.4.0)
+### Release notes (1.5.0)
 
 <!-- notes:en -->
-Smarter trips: must-see places first, better-paced days, and visits timed around nightfall.
+New: replace a step with a place from any category, or with a place you type in yourself. Set your arrival and departure times, delete a trip from its screen, and find more cities outside France, such as Brussels.
 <!-- /notes:en -->
+
+Previous notes (1.4.0): “Smarter trips: must-see places first, better-paced
+days, and visits timed around nightfall.”
 
 Previous notes (1.3.0): “New: see a restaurant's reviews on Google Maps or
 Tripadvisor in one tap.”
