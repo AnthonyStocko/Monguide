@@ -30,10 +30,12 @@ async function addressAt(point, lang) {
  *   searchLabel?: string,
  *   labels?: { selected?: string, hint?: string, placeholder?: string, chooseOnMap?: string, mapHint?: string, mapLabel?: string, name?: string, namePlaceholder?: string },
  *   icon?: import('react').ComponentType<any>,
- *   longPress?: boolean
- * }} props labels, icon, longPress : réutilisation pour le lieu d'une étape personnelle
+ *   longPress?: boolean,
+ *   withName?: boolean
+ * }} props labels, icon, longPress : réutilisation pour le lieu d'une étape personnelle ;
+ *   withName false : pas de champ « nom » (nom déjà saisi ailleurs, ex. lieu saisi librement au remplacement d'une étape)
  */
-export default function LodgingPicker({ idPrefix, value, onChange, destination, error, searchLabel, labels = {}, icon: Icon = BedDouble, longPress = false }) {
+export default function LodgingPicker({ idPrefix, value, onChange, destination, error, searchLabel, labels = {}, icon: Icon = BedDouble, longPress = false, withName = true }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.resolvedLanguage;
   const [showMap, setShowMap] = useState(false);
@@ -92,7 +94,7 @@ export default function LodgingPicker({ idPrefix, value, onChange, destination, 
       <div id={`${idPrefix}-map`} hidden={!showMap}>
         {showMap && <MapPicker center={value ?? destination} value={value} onPick={(p) => setPoint(p, 'map')} longPress={longPress} hint={labels.mapHint} label={labels.mapLabel} />}
       </div>
-      {value && (
+      {value && withName && (
         <div className="space-y-1">
           <label htmlFor={`${idPrefix}-name`} className="block font-medium">
             {labels.name ?? t('tripForm.lodging.name')}
