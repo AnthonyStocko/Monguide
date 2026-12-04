@@ -93,6 +93,20 @@ manifeste fusionné).
 - **Build release en local** (facultatif) : créer `android/keystore.properties`
   (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`), puis
   `cd android && ./gradlew bundleRelease -PmonguideVersionCode=1 -PmonguideVersionName=1.0.0`.
+- **Une nouvelle version par évolution de l'application** : l'APK embarque
+  son code (`webDir: dist`, aucune adresse distante), donc une modification
+  de `src/` n'atteint Android qu'avec une version publiée sur Google Play ;
+  la version web et le serveur, eux, sont déployés à chaque push sur `main`.
+- **Publication automatique (préparée, à installer)** : le modèle
+  `store/workflows/release.yml` remplace `release.yml`. Tag `vX.Y.Z` ou
+  « Run workflow » : App Bundle construit et envoyé par l'API Google Play
+  sur le test interne (ou fermé), jamais directement en production ; action
+  `promouvoir` pour la production, en déploiement progressif ; versionCode =
+  plus grand versionCode connu de Google Play + 1 ; notes de version de
+  `store/listing.md`. Logique dans `scripts/play/` (sans dépendance ni action
+  tierce), secret supplémentaire `PLAY_SERVICE_ACCOUNT_JSON`. Mise en place
+  (compte de service, droits Play Console, secret, copie du modèle) :
+  `store/publication-automatique.md`.
 - **Fiche, sécurité des données, checklist** : dossier `store/`
   (`node store/check-listing.mjs` vérifie les longueurs de la fiche).
 
